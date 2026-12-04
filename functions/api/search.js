@@ -1,5 +1,14 @@
 var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
+var STOP_WORDS = {
+  "ve": 1, "və": 1, "ile": 1, "ilə": 1, "bu": 1, "bir": 1, "da": 1, "de": 1, "də": 1,
+  "ucun": 1, "üçün": 1, "gore": 1, "görə": 1, "haqqinda": 1, "haqqında": 1, "olan": 1,
+  "ki": 1, "ya": 1, "hem": 1, "həm": 1, "en": 1, "ən": 1, "daha": 1, "cox": 1, "çox": 1,
+  "az": 1, "her": 1, "hər": 1, "onu": 1, "onun": 1, "onlar": 1, "bunu": 1, "bunun": 1,
+  "the": 1, "and": 1, "for": 1, "with": 1, "from": 1, "that": 1, "this": 1, "are": 1,
+  "was": 1, "were": 1, "into": 1, "about": 1, "after": 1, "over": 1, "more": 1
+};
+
 function json(data, status) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
@@ -32,41 +41,119 @@ function norm(s) {
     .trim();
 }
 
-function stripQuotes(s) {
-  return String(s || "").split('"').join("");
+function extractKeywords(text, maxCount) {
+  var rawWords = String(text || "").split(/\s+/);
+  var scored = [];
+
+  for (var i = 0; i < rawWords.length; i++) {
+    var original = rawWords[i].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    var token = norm(original);
+    if (!token || token.length < 3) continue;
+    if (STOP_WORDS[token]) continue;
+
+    var weight = token.length;
+    if (/^[\p{Lu}]/u.test(original)) weight += 6;
+    if (/\d/.test(token)) weight += 4;
+    if (i < 12) weight += 2;
+
+    scored.push({
+      token: token,
+      original: original,
+      weight: weight,
+      index: i
+    });
+  }
+
+  scored.sort(function (a, b) {
+    if (b.weight !== a.weight) return b.weight - a.weight;
+    return a.index - b.index;
+  });
+
+  var picked = [];
+  var used = {};
+  for (var j = 0; j < scored.length; j++) {
+    var item = scored[j];
+    if (used[item.token]) continue;
+    used[item.token] = 1;
+    picked.push(item);
+    if (picked.length >= (maxCount || 7)) break;
+  }
+
+  picked.sort(function (a, b) {
+    return a.index - b.index;
+  });
+
+  var out = [];
+  for (var k = 0; k < picked.length; k++) {
+    out.push(picked[k].original);
+  }
+  return out;
 }
 
-function makeQuery(q, mode) {
-  var words = q.split(/\s+/).filter(function (x) {
-    return x.length > 2;
-  }).slice(0, 12);
+function buildQueries(q, mode) {
+  var trimmed = String(q || "").trim();
+  var words = trimmed.split(/\s+/);
+  var kw = extractKeywords(trimmed, 7);
+  var kwShort = kw.slice(0, 4);
 
   if (mode === "exact") {
-    return '"' + stripQuotes(q.slice(0, 220)) + '"';
+    var exactPart = trimmed.length > 180 ? kw.join(" ") : trimmed.split('"').join("");
+    return ['"' + exactPart + '"', kw.join(" ")];
   }
+
   if (mode === "keywords") {
-    return words.join(" ");
+    return [kw.join(" "), kwShort.join(" ")];
   }
-  var phrase = stripQuotes(q.slice(0, 150));
-  return ('"' + phrase + '" ' + words.slice(0, 7).join(" ")).trim();
+
+  // Qısa başlıq (<= 9 söz) və uzun mətn üçün uyğun sorğular
+  if (words.length <= 9) {
+    var qClean = trimmed.split('"').join("");
+    return [
+      qClean,
+      kw.join(" ")
+    ];
+  }
+
+  return [
+    kw.join(" "),
+    kwShort.join(" ")
+  ];
 }
 
 function scoreResult(query, title, snippet) {
   var qTokens = norm(query).split(" ").filter(function (w) {
-    return w.length > 2;
+    return w.length > 2 && !STOP_WORDS[w];
   });
   if (!qTokens.length) return 50;
 
-  var hay = norm(String(title || "") + " " + String(snippet || ""));
-  var matched = 0;
+  var tNorm = norm(title);
+  var sNorm = norm(snippet);
+  var combined = tNorm + " " + sNorm;
+
+  var titleHits = 0;
+  var snippetHits = 0;
+
   for (var i = 0; i < qTokens.length; i++) {
-    if (hay.indexOf(qTokens[i]) !== -1) matched++;
+    var tok = qTokens[i];
+    var inTitle = tNorm.indexOf(tok) !== -1;
+    var inSnippet = sNorm.indexOf(tok) !== -1;
+    if (inTitle) titleHits++;
+    if (inSnippet) snippetHits++;
   }
-  return Math.max(15, Math.round((matched / qTokens.length) * 100));
+
+  var titleRatio = titleHits / qTokens.length;
+  var snippetRatio = snippetHits / qTokens.length;
+  var rawScore = (titleRatio * 0.65 + snippetRatio * 0.35) * 100;
+
+  // Əgər başlığın böyük hissəsi uyğun gəlirsə, balı artır
+  if (titleRatio >= 0.6) rawScore += 10;
+
+  return Math.max(15, Math.min(99, Math.round(rawScore)));
 }
 
 async function searchDuckDuckGo(query) {
-  var url = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
+  if (!query || !query.trim()) return [];
+  var url = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query.trim());
   var r = await fetch(url, {
     headers: {
       "user-agent": UA,
@@ -128,33 +215,48 @@ export async function onRequest(context) {
       return json({ error: "Axtaris metni bosdur." }, 400);
     }
 
-    var builtQuery = makeQuery(q, mode);
-    var raw = await searchDuckDuckGo(builtQuery);
+    var queries = buildQueries(q, mode);
+    var raw = [];
 
-    if (!raw.length && mode !== "keywords") {
-      raw = await searchDuckDuckGo(makeQuery(q, "keywords"));
+    for (var qi = 0; qi < queries.length; qi++) {
+      var part = await searchDuckDuckGo(queries[qi]);
+      for (var pi = 0; pi < part.length; pi++) {
+        raw.push(part[pi]);
+      }
+      if (raw.length >= limit) break;
     }
 
-    var seen = new Set();
+    var seen = {};
     var results = [];
     for (var i = 0; i < raw.length; i++) {
       var item = raw[i];
-      if (seen.has(item.url)) continue;
-      seen.add(item.url);
+      if (!item.url || seen[item.url]) continue;
+      seen[item.url] = 1;
+
+      var title = item.title || item.url;
+      var snippet = item.snippet || "";
       results.push({
-        title: item.title || item.url,
+        title: title,
         url: item.url,
-        snippet: item.snippet,
-        content: item.snippet,
+        snippet: snippet,
+        content: snippet,
         engine: item.engine,
-        score: scoreResult(q, item.title, item.snippet)
+        score: scoreResult(q, title, snippet)
       });
-      if (results.length >= limit) break;
+    }
+
+    results.sort(function (a, b) {
+      return b.score - a.score;
+    });
+
+    if (results.length > limit) {
+      results = results.slice(0, limit);
     }
 
     return json({
       query: q,
-      builtQuery: builtQuery,
+      builtQuery: queries[0] || q,
+      queriesUsed: queries,
       checkedInstances: 1,
       results: results
     });
