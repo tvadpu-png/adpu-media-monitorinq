@@ -4,18 +4,25 @@ var ADPU_PATTERNS = [
   /\badpu\b/i,
   /pedaqoji universitet/i,
   /adpu\.edu\.az/i,
-  /adpu-nun|adpu-da|adpu-ya|adpu-dan|adpu-nu|adpu-da/i
+  /adpu-nun|adpu-da|adpu-ya|adpu-dan|adpu-nu/i
 ];
 
 var RSS_SOURCES = [
-  { name: "Google News AZ", url: "https://news.google.com/rss/search?q=ADPU%20OR%20%22Pedaqoji%20Universitet%22&hl=az&gl=AZ&ceid=AZ:az" },
-  { name: "Google News AZ (Genis)", url: "https://news.google.com/rss/search?q=%22Az%C9%99rbaycan%20D%C3%B6vl%C9%99t%20Pedaqoji%20Universiteti%22&hl=az&gl=AZ&ceid=AZ:az" },
+  { name: "Google News (ADPU TR-AZ)", url: "https://news.google.com/rss/search?q=%22ADPU%22+OR+%22Pedaqoji+Universiteti%22&hl=tr&gl=AZ&ceid=AZ:tr" },
+  { name: "Google News (ADPU EN-AZ)", url: "https://news.google.com/rss/search?q=%22ADPU%22+OR+%22Az%C9%99rbaycan+D%C3%B6vl%C9%99t+Pedaqoji+Universiteti%22&hl=en&gl=AZ&ceid=AZ:en" },
+  { name: "Google News (ADPU RU-AZ)", url: "https://news.google.com/rss/search?q=ADPU+OR+%22%D0%90%D0%93%D0%9F%D0%A3%22&hl=ru&gl=AZ&ceid=AZ:ru" },
   { name: "Oxu.az", url: "https://oxu.az/rss" },
   { name: "Report.az", url: "https://report.az/rss" },
   { name: "APA.az", url: "https://apa.az/az/rss" },
   { name: "Trend.az", url: "https://www.trend.az/feeds/index.rss" },
+  { name: "Modern.az", url: "https://modern.az/rss" },
   { name: "Teleqraf.com", url: "https://teleqraf.com/rss" },
-  { name: "Modern.az", url: "https://modern.az/rss" }
+  { name: "Qafqazinfo.az", url: "https://qafqazinfo.az/rss" },
+  { name: "Azertag.az", url: "https://azertag.az/rss" },
+  { name: "525.az", url: "https://525.az/rss" },
+  { name: "Mektebgushesi.az", url: "https://mektebgushesi.az/feed/" },
+  { name: "AzEdu.az", url: "https://azedu.az/rss" },
+  { name: "Muallim.edu.az", url: "https://muallim.edu.az/rss" }
 ];
 
 var STOP_WORDS = {
@@ -73,16 +80,20 @@ function extractTag(xmlBlock, tagName) {
   return m ? decodeXml(m[1]) : "";
 }
 
-function parseRssItems(xmlText, fallbackSource) {
+function parseFeedItems(xmlText, fallbackSource) {
   var items = [];
-  var itemMatches = xmlText.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+  var blocks = xmlText.match(/<(?:item|entry)\b[\s\S]*?<\/(?:item|entry)>/gi) || [];
 
-  for (var i = 0; i < itemMatches.length; i++) {
-    var block = itemMatches[i];
+  for (var i = 0; i < blocks.length; i++) {
+    var block = blocks[i];
     var title = extractTag(block, "title");
     var link = extractTag(block, "link");
-    var pubDate = extractTag(block, "pubDate");
-    var desc = extractTag(block, "description");
+    if (!link) {
+      var hrefMatch = block.match(/<link[^>]+href=["']([^"']+)["']/i);
+      if (hrefMatch) link = hrefMatch[1].trim();
+    }
+    var pubDate = extractTag(block, "pubDate") || extractTag(block, "published") || extractTag(block, "updated");
+    var desc = extractTag(block, "description") || extractTag(block, "summary") || extractTag(block, "content:encoded");
     var sourceTag = extractTag(block, "source");
 
     if (!link || link.indexOf("http") !== 0) continue;
@@ -109,27 +120,38 @@ async function fetchSingleFeed(feed) {
     var r = await fetch(feed.url, {
       headers: {
         "user-agent": UA,
-        "accept": "application/rss+xml, application/xml, text/xml, */*"
+        "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"
       },
       signal: AbortSignal.timeout(7000)
     });
-    if (!r.ok) return [];
+    if (!r.ok) {
+      return { name: feed.name, status: r.status, items: [] };
+    }
     var xml = await r.text();
-    return parseRssItems(xml, feed.name);
+    var items = parseFeedItems(xml, feed.name);
+    return { name: feed.name, status: r.status, items: items };
   } catch (e) {
-    return [];
+    return { name: feed.name, status: 0, items: [] };
   }
 }
 
 async function collectAdpuNews() {
-  var all = [];
+  var tasks = [];
   for (var i = 0; i < RSS_SOURCES.length; i++) {
-    var part = await fetchSingleFeed(RSS_SOURCES[i]);
-    for (var j = 0; j < part.length; j++) {
-      all.push(part[j]);
+    tasks.push(fetchSingleFeed(RSS_SOURCES[i]));
+  }
+  var settled = await Promise.all(tasks);
+  var all = [];
+  var feedStats = [];
+
+  for (var j = 0; j < settled.length; j++) {
+    var res = settled[j];
+    feedStats.push(res.name + ":" + res.status + "(" + res.items.length + ")");
+    for (var k = 0; k < res.items.length; k++) {
+      all.push(res.items[k]);
     }
   }
-  return all;
+  return { items: all, feedStats: feedStats };
 }
 
 async function saveToDb(db, articles) {
@@ -146,7 +168,7 @@ async function saveToDb(db, articles) {
         .run();
       saved++;
     } catch (e) {
-      // ignore duplicate or db write issue on single row
+      // ignore duplicate
     }
   }
   return saved;
@@ -163,7 +185,7 @@ async function queryDbArticles(db, q) {
       var like1 = "%" + tokens[0] + "%";
       var res = await db
         .prepare(
-          "SELECT url, title, snippet, source, published_at FROM articles WHERE title LIKE ?1 OR snippet LIKE ?1 ORDER BY id DESC LIMIT 100"
+          "SELECT url, title, snippet, source, published_at FROM articles WHERE title LIKE ?1 OR snippet LIKE ?1 ORDER BY id DESC LIMIT 120"
         )
         .bind(like1)
         .all();
@@ -171,7 +193,7 @@ async function queryDbArticles(db, q) {
     }
     if (!rows.length) {
       var fallbackRes = await db
-        .prepare("SELECT url, title, snippet, source, published_at FROM articles ORDER BY id DESC LIMIT 60")
+        .prepare("SELECT url, title, snippet, source, published_at FROM articles ORDER BY id DESC LIMIT 80")
         .all();
       rows = (fallbackRes && fallbackRes.results) || [];
     }
@@ -224,7 +246,7 @@ export async function onRequest(context) {
   try {
     var reqUrl = new URL(context.request.url);
     var q = (reqUrl.searchParams.get("q") || "").trim();
-    var limit = Number(reqUrl.searchParams.get("limit") || 30);
+    var limit = Number(reqUrl.searchParams.get("limit") || 40);
 
     if (context.request.method === "POST") {
       var body = await context.request.json().catch(function () {
@@ -240,7 +262,9 @@ export async function onRequest(context) {
 
     var db = context.env && context.env.DB ? context.env.DB : null;
 
-    var liveArticles = await collectAdpuNews();
+    var collected = await collectAdpuNews();
+    var liveArticles = collected.items;
+
     if (db && liveArticles.length > 0) {
       await saveToDb(db, liveArticles);
     }
@@ -283,6 +307,7 @@ export async function onRequest(context) {
       query: q,
       dbConnected: Boolean(db),
       totalCollected: liveArticles.length,
+      feedStats: collected.feedStats,
       results: results
     });
   } catch (err) {
