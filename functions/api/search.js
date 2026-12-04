@@ -299,3 +299,89 @@ function scoreResult(query, title, snippet) {
   for (var i = 0; i < qTokens.length; i++) {
     var tok = qTokens[i];
     if (tNorm.indexOf(tok) !== -1) titleHits++;
+    if (sNorm.indexOf(tok) !== -1) snippetHits++;
+  }
+
+  var titleRatio = titleHits / qTokens.length;
+  var snippetRatio = snippetHits / qTokens.length;
+  var rawScore = (titleRatio * 0.7 + snippetRatio * 0.3) * 100;
+  if (titleRatio >= 0.5) rawScore += 12;
+
+  return Math.max(20, Math.min(99, Math.round(rawScore)));
+}
+
+export async function onRequest(context) {
+  try {
+    var reqUrl = new URL(context.request.url);
+    var q = (reqUrl.searchParams.get("q") || "").trim();
+    var limit = Number(reqUrl.searchParams.get("limit") || 50);
+
+    if (context.request.method === "POST") {
+      var body = await context.request.json().catch(function () {
+        return {};
+      });
+      q = String(body.q || body.query || q).trim();
+      limit = Number(body.limit || limit);
+    }
+
+    if (!q) {
+      return json({ error: "Axtarış mətni və ya xəbər başlığı boşdur.", results: [] }, 400);
+    }
+
+    var db = context.env && context.env.DB ? context.env.DB : null;
+
+    var collected = await collectAdpuNews();
+    var liveArticles = collected.items;
+
+    if (db && liveArticles.length > 0) {
+      await saveToDb(db, liveArticles);
+    }
+
+    var dbArticles = await queryDbArticles(db, q);
+    var combinedRaw = liveArticles.concat(dbArticles);
+
+    var seen = {};
+    var results = [];
+
+    for (var i = 0; i < combinedRaw.length; i++) {
+      var item = combinedRaw[i];
+      if (!item.url || seen[item.url]) continue;
+      if (!isAdpuRelated(item.title, item.snippet, item.url)) continue;
+      seen[item.url] = 1;
+
+      var title = item.title || item.url;
+      var snippet = item.snippet || "";
+      results.push({
+        title: title,
+        url: item.url,
+        snippet: snippet,
+        content: snippet,
+        source: item.source,
+        published_at: item.published_at || "",
+        engine: item.engine || item.source || "ADPU Bazası",
+        score: scoreResult(q, title, snippet)
+      });
+    }
+
+    results.sort(function (a, b) {
+      return b.score - a.score;
+    });
+
+    if (results.length > limit) {
+      results = results.slice(0, limit);
+    }
+
+    return json({
+      query: q,
+      dbConnected: Boolean(db),
+      totalCollected: liveArticles.length,
+      feedStats: collected.feedStats,
+      results: results
+    });
+  } catch (err) {
+    return json(
+      { error: (err && err.message) || "Axtarış zamanı xəta baş verdi.", results: [] },
+      500
+    );
+  }
+}
