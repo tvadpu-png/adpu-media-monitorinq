@@ -80,15 +80,15 @@ async function searchDuckDuckGo(query) {
   var html = await r.text();
 
   var results = [];
-  var blockRegex = /<div class="result results_links[\s\S]?<\/div>\s<\/div>/g;
+  var blockRegex = /<div class="result results_links[\s\S]*?<\/div>\s*<\/div>/g;
   var blocks = html.match(blockRegex) || [];
 
   for (var i = 0; i < blocks.length; i++) {
     var b = blocks[i];
-    var linkMatch = b.match(/class="result__a"[^>]href="([^"]+)"[^>]>([\s\S]*?)<\/a>/);
+    var linkMatch = b.match(/class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
     var snipMatch =
-      b.match(/class="result__snippet"[^>]>([\s\S]?)<\/a>/) ||
-      b.match(/class="result__snippet"[^>]>([\s\S]?)<\/div>/);
+      b.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/) ||
+      b.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/div>/);
     if (!linkMatch) continue;
 
     var href = linkMatch[1];
