@@ -8,21 +8,31 @@ var ADPU_PATTERNS = [
 ];
 
 var RSS_SOURCES = [
-  { name: "Google News (ADPU TR-AZ)", url: "https://news.google.com/rss/search?q=%22ADPU%22+OR+%22Pedaqoji+Universiteti%22&hl=tr&gl=AZ&ceid=AZ:tr" },
-  { name: "Google News (ADPU EN-AZ)", url: "https://news.google.com/rss/search?q=%22ADPU%22+OR+%22Az%C9%99rbaycan+D%C3%B6vl%C9%99t+Pedaqoji+Universiteti%22&hl=en&gl=AZ&ceid=AZ:en" },
-  { name: "Google News (ADPU RU-AZ)", url: "https://news.google.com/rss/search?q=ADPU+OR+%22%D0%90%D0%93%D0%9F%D0%A3%22&hl=ru&gl=AZ&ceid=AZ:ru" },
-  { name: "Oxu.az", url: "https://oxu.az/rss" },
+  { name: "Azertag.az", url: "https://azertag.az/rss" },
   { name: "Report.az", url: "https://report.az/rss" },
   { name: "APA.az", url: "https://apa.az/az/rss" },
   { name: "Trend.az", url: "https://www.trend.az/feeds/index.rss" },
   { name: "Modern.az", url: "https://modern.az/rss" },
-  { name: "Teleqraf.com", url: "https://teleqraf.com/rss" },
   { name: "Qafqazinfo.az", url: "https://qafqazinfo.az/rss" },
-  { name: "Azertag.az", url: "https://azertag.az/rss" },
-  { name: "525.az", url: "https://525.az/rss" },
-  { name: "Mektebgushesi.az", url: "https://mektebgushesi.az/feed/" },
   { name: "AzEdu.az", url: "https://azedu.az/rss" },
-  { name: "Muallim.edu.az", url: "https://muallim.edu.az/rss" }
+  { name: "Mektebgushesi.az", url: "https://mektebgushesi.az/feed/" },
+  { name: "Mektebgushesi.az (ADPU)", url: "https://mektebgushesi.az/?s=ADPU&feed=rss2" },
+  { name: "Publika.az", url: "https://publika.az/rss.php" },
+  { name: "Lent.az", url: "https://lent.az/rss" },
+  { name: "Musavat.com", url: "https://musavat.com/rss" },
+  { name: "Axar.az", url: "https://axar.az/rss" },
+  { name: "Baku.ws", url: "https://baku.ws/rss.xml" },
+  { name: "Sonxeber.az", url: "https://sonxeber.az/rss" },
+  { name: "Metbuat.az", url: "https://metbuat.az/rss" }
+];
+
+var HTML_SEARCH_SOURCES = [
+  { name: "Azertag.az", base: "https://azertag.az", url: "https://azertag.az/axtaris?query=ADPU" },
+  { name: "Report.az", base: "https://report.az", url: "https://report.az/axtaris?query=ADPU" },
+  { name: "Modern.az", base: "https://modern.az", url: "https://modern.az/az/search?q=ADPU" },
+  { name: "AzEdu.az", base: "https://azedu.az", url: "https://azedu.az/az/search?q=ADPU" },
+  { name: "Qafqazinfo.az", base: "https://qafqazinfo.az", url: "https://qafqazinfo.az/search?q=ADPU" },
+  { name: "Oxu.az", base: "https://oxu.az", url: "https://oxu.az/search?query=ADPU" }
 ];
 
 var STOP_WORDS = {
@@ -115,6 +125,38 @@ function parseFeedItems(xmlText, fallbackSource) {
   return items;
 }
 
+function parseHtmlLinks(htmlText, sourceObj) {
+  var items = [];
+  var anchorRegex = /<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  var match;
+
+  while ((match = anchorRegex.exec(htmlText)) !== null) {
+    var href = match[1].trim();
+    var text = decodeXml(match[2]);
+    if (!text || text.length < 18) continue;
+
+    if (href.indexOf("/") === 0) {
+      href = sourceObj.base + href;
+    }
+    if (href.indexOf("http") !== 0) continue;
+    if (href.indexOf(sourceObj.base) !== 0) continue;
+    if (/\/(search|axtaris|tag|category|page)\b/i.test(href)) continue;
+
+    if (!isAdpuRelated(text, "", href)) continue;
+
+    items.push({
+      url: href,
+      title: text,
+      snippet: text,
+      source: sourceObj.name,
+      published_at: "",
+      engine: sourceObj.name
+    });
+  }
+
+  return items;
+}
+
 async function fetchSingleFeed(feed) {
   try {
     var r = await fetch(feed.url, {
@@ -122,7 +164,7 @@ async function fetchSingleFeed(feed) {
         "user-agent": UA,
         "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"
       },
-      signal: AbortSignal.timeout(7000)
+      signal: AbortSignal.timeout(6500)
     });
     if (!r.ok) {
       return { name: feed.name, status: r.status, items: [] };
@@ -135,20 +177,46 @@ async function fetchSingleFeed(feed) {
   }
 }
 
+async function fetchHtmlSearch(src) {
+  try {
+    var r = await fetch(src.url, {
+      headers: {
+        "user-agent": UA,
+        "accept": "text/html,application/xhtml+xml"
+      },
+      signal: AbortSignal.timeout(6500)
+    });
+    if (!r.ok) {
+      return { name: src.name + " (Search)", status: r.status, items: [] };
+    }
+    var html = await r.text();
+    var items = parseHtmlLinks(html, src);
+    return { name: src.name + " (Search)", status: r.status, items: items };
+  } catch (e) {
+    return { name: src.name + " (Search)", status: 0, items: [] };
+  }
+}
+
 async function collectAdpuNews() {
   var tasks = [];
   for (var i = 0; i < RSS_SOURCES.length; i++) {
     tasks.push(fetchSingleFeed(RSS_SOURCES[i]));
   }
+  for (var j = 0; j < HTML_SEARCH_SOURCES.length; j++) {
+    tasks.push(fetchHtmlSearch(HTML_SEARCH_SOURCES[j]));
+  }
+
   var settled = await Promise.all(tasks);
   var all = [];
   var feedStats = [];
 
-  for (var j = 0; j < settled.length; j++) {
-    var res = settled[j];
-    feedStats.push(res.name + ":" + res.status + "(" + res.items.length + ")");
-    for (var k = 0; k < res.items.length; k++) {
-      all.push(res.items[k]);
+  for (var k = 0; k < settled.length; k++) {
+    var res = settled[k];
+    if (res.status === 200 || res.items.length > 0) {
+      feedStats.push(res.name + ":" + res.status + "(" + res.items.length + ")");
+    }
+    for (var m = 0; m < res.items.length; m++) {
+      all.push(res.items[m]);
     }
   }
   return { items: all, feedStats: feedStats };
@@ -185,7 +253,7 @@ async function queryDbArticles(db, q) {
       var like1 = "%" + tokens[0] + "%";
       var res = await db
         .prepare(
-          "SELECT url, title, snippet, source, published_at FROM articles WHERE title LIKE ?1 OR snippet LIKE ?1 ORDER BY id DESC LIMIT 120"
+          "SELECT url, title, snippet, source, published_at FROM articles WHERE title LIKE ?1 OR snippet LIKE ?1 ORDER BY id DESC LIMIT 150"
         )
         .bind(like1)
         .all();
@@ -193,7 +261,7 @@ async function queryDbArticles(db, q) {
     }
     if (!rows.length) {
       var fallbackRes = await db
-        .prepare("SELECT url, title, snippet, source, published_at FROM articles ORDER BY id DESC LIMIT 80")
+        .prepare("SELECT url, title, snippet, source, published_at FROM articles ORDER BY id DESC LIMIT 100")
         .all();
       rows = (fallbackRes && fallbackRes.results) || [];
     }
@@ -231,89 +299,3 @@ function scoreResult(query, title, snippet) {
   for (var i = 0; i < qTokens.length; i++) {
     var tok = qTokens[i];
     if (tNorm.indexOf(tok) !== -1) titleHits++;
-    if (sNorm.indexOf(tok) !== -1) snippetHits++;
-  }
-
-  var titleRatio = titleHits / qTokens.length;
-  var snippetRatio = snippetHits / qTokens.length;
-  var rawScore = (titleRatio * 0.7 + snippetRatio * 0.3) * 100;
-  if (titleRatio >= 0.5) rawScore += 12;
-
-  return Math.max(20, Math.min(99, Math.round(rawScore)));
-}
-
-export async function onRequest(context) {
-  try {
-    var reqUrl = new URL(context.request.url);
-    var q = (reqUrl.searchParams.get("q") || "").trim();
-    var limit = Number(reqUrl.searchParams.get("limit") || 40);
-
-    if (context.request.method === "POST") {
-      var body = await context.request.json().catch(function () {
-        return {};
-      });
-      q = String(body.q || body.query || q).trim();
-      limit = Number(body.limit || limit);
-    }
-
-    if (!q) {
-      return json({ error: "Axtarış mətni və ya xəbər başlığı boşdur.", results: [] }, 400);
-    }
-
-    var db = context.env && context.env.DB ? context.env.DB : null;
-
-    var collected = await collectAdpuNews();
-    var liveArticles = collected.items;
-
-    if (db && liveArticles.length > 0) {
-      await saveToDb(db, liveArticles);
-    }
-
-    var dbArticles = await queryDbArticles(db, q);
-    var combinedRaw = liveArticles.concat(dbArticles);
-
-    var seen = {};
-    var results = [];
-
-    for (var i = 0; i < combinedRaw.length; i++) {
-      var item = combinedRaw[i];
-      if (!item.url || seen[item.url]) continue;
-      if (!isAdpuRelated(item.title, item.snippet, item.url)) continue;
-      seen[item.url] = 1;
-
-      var title = item.title || item.url;
-      var snippet = item.snippet || "";
-      results.push({
-        title: title,
-        url: item.url,
-        snippet: snippet,
-        content: snippet,
-        source: item.source,
-        published_at: item.published_at || "",
-        engine: item.engine || item.source || "ADPU Bazası",
-        score: scoreResult(q, title, snippet)
-      });
-    }
-
-    results.sort(function (a, b) {
-      return b.score - a.score;
-    });
-
-    if (results.length > limit) {
-      results = results.slice(0, limit);
-    }
-
-    return json({
-      query: q,
-      dbConnected: Boolean(db),
-      totalCollected: liveArticles.length,
-      feedStats: collected.feedStats,
-      results: results
-    });
-  } catch (err) {
-    return json(
-      { error: (err && err.message) || "Axtarış zamanı xəta baş verdi.", results: [] },
-      500
-    );
-  }
-}
