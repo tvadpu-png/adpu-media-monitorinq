@@ -24,12 +24,16 @@ function norm(s) {
     .trim();
 }
 
+function stripQuotes(s) {
+  return String(s || "").split('"').join("");
+}
+
 function makeQuery(q, mode) {
   const words = q.split(/\s+/).filter((x) => x.length > 2).slice(0, 12);
-  if (mode === "exact") return "${q.slice(0, 220).replace(/"/g, "")}";
+  if (mode === "exact") return '"' + stripQuotes(q.slice(0, 220)) + '"';
   if (mode === "keywords") return words.join(" ");
-  const phrase = q.slice(0, 150).replace(/"/g, "");
-  return "${phrase}" ${words.slice(0, 7).join(" ")}.trim();
+  const phrase = stripQuotes(q.slice(0, 150));
+  return ('"' + phrase + '" ' + words.slice(0, 7).join(" ")).trim();
 }
 
 function scoreResult(query, title, snippet) {
