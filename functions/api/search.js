@@ -28,7 +28,7 @@ var RSS_SOURCES = [
   { name: "AzEdu.az", url: "https://azedu.az/rss" }
 ];
 
-var BASE_HTML_SOURCES = [
+var HTML_SOURCES = [
   { name: "Ain.az", base: "https://ain.az", url: "https://ain.az/az/search/?q=ADPU", allowExternal: true },
   { name: "ADPU.edu.az", base: "https://adpu.edu.az", url: "https://adpu.edu.az/", allowExternal: false },
   { name: "Azertag.az", base: "https://azertag.az", url: "https://azertag.az/axtaris?query=ADPU", allowExternal: false },
@@ -40,20 +40,6 @@ var BASE_HTML_SOURCES = [
   { name: "Report.az", base: "https://report.az", url: "https://report.az/axtaris?query=ADPU", allowExternal: false },
   { name: "Modern.az", base: "https://modern.az", url: "https://modern.az/az/search?q=ADPU", allowExternal: false }
 ];
-
-var STOP_WORDS = {
-  "ve": 1, "və": 1, "ile": 1, "ilə": 1, "bu": 1, "bir": 1, "da": 1, "de": 1, "də": 1,
-  "ucun": 1, "üçün": 1, "gore": 1, "görə": 1, "haqqinda": 1, "haqqında": 1, "olan": 1,
-  "ki": 1, "ya": 1, "hem": 1, "həm": 1, "en": 1, "ən": 1, "daha": 1, "cox": 1, "çox": 1,
-  "az": 1, "her": 1, "hər": 1, "onu": 1, "onun": 1, "onlar": 1, "bunu": 1, "bunun": 1
-};
-
-var GENERIC_NEWS_WORDS = {
-  "adpu": 1, "adpunun": 1, "adpuda": 1, "adpuya": 1, "adpudan": 1,
-  "azerbaycan": 1, "dovlet": 1, "pedaqoji": 1, "universiteti": 1, "universitetinin": 1,
-  "universitetinde": 1, "universitetine": 1, "kecirilib": 1, "teskil": 1, "olunub": 1,
-  "movzusunda": 1, "uzre": 1, "baki": 1, "barede": 1, "bildirilib": 1
-};
 
 var AZ_MONTHS = {
   "yanvar": "01", "fevral": "02", "mart": "03", "aprel": "04",
@@ -71,7 +57,7 @@ function json(data, status) {
   });
 }
 
-function decodeXml(s) {
+function cleanText(s) {
   return String(s || "")
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/<[^>]*>/g, " ")
@@ -96,45 +82,13 @@ function decodeXml(s) {
 }
 
 function norm(s) {
-  return String(s || "")
+  return cleanText(s)
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-// Həm kök, həm də orijinal sözü qaytarır ki, saytlara tək-tək güclü söz göndərək
-function extractSearchKeywords(text) {
-  var rawWords = String(text || "").split(/\s+/);
-  var list = [];
-  var seen = {};
-
-  for (var i = 0; i < rawWords.length; i++) {
-    var cleanWord = rawWords[i].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-    var n = norm(cleanWord);
-    if (!n || n.length < 4) continue;
-    if (STOP_WORDS[n] || GENERIC_NEWS_WORDS[n] || seen[n]) continue;
-    seen[n] = 1;
-
-    var stem = n.length >= 6 ? n.slice(0, 5) : n;
-    var weight = n.length;
-    if (/^[\p{Lu}]/u.test(cleanWord)) weight += 5;
-
-    list.push({
-      raw: cleanWord,
-      norm: n,
-      stem: stem,
-      weight: weight
-    });
-  }
-
-  list.sort(function (a, b) {
-    return b.weight - a.weight;
-  });
-
-  return list;
 }
 
 function isAdpuRelated(title, snippet, url) {
@@ -148,7 +102,7 @@ function isAdpuRelated(title, snippet, url) {
 function extractTag(xmlBlock, tagName) {
   var re = new RegExp("<" + tagName + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + tagName + ">", "i");
   var m = xmlBlock.match(re);
-  return m ? decodeXml(m[1]) : "";
+  return m ? cleanText(m[1]) : "";
 }
 
 function getDomainName(urlStr, fallback) {
@@ -160,15 +114,15 @@ function getDomainName(urlStr, fallback) {
   }
 }
 
-function detectDateFromText(text) {
-  var s = String(text || "");
-  // 1) Standart Date.parse (RSS pubDate və ya ISO tarix)
+function parseDateInfo(raw) {
+  var s = String(raw || "").trim();
+  if (!s) return null;
+
   var direct = Date.parse(s);
   if (!isNaN(direct) && direct > 946684800000) {
     return { iso: new Date(direct).toISOString(), ts: direct };
   }
 
-  // 2) DD.MM.YYYY və ya YYYY-MM-DD
   var dmy = s.match(/\b(\d{1,2})\.(\d{1,2})\.(20\d{2})\b/);
   if (dmy) {
     var iso1 = dmy[3] + "-" + dmy[2].padStart(2, "0") + "-" + dmy[1].padStart(2, "0") + "T12:00:00Z";
@@ -176,7 +130,6 @@ function detectDateFromText(text) {
     if (!isNaN(t1)) return { iso: iso1, ts: t1 };
   }
 
-  // 3) "4 dekabr" və ya "4 dekabr 2026"
   var azm = norm(s).match(/\b(\d{1,2})\s+(yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr)(?:\s+(20\d{2}))?\b/);
   if (azm) {
     var year = azm[3] || String(new Date().getFullYear());
@@ -202,17 +155,16 @@ function parseFeedItems(xmlText, fallbackSource) {
       var hrefMatch = block.match(/<link[^>]+href=["']([^"']+)["']/i);
       if (hrefMatch) link = hrefMatch[1].trim();
     }
-    var pubDateRaw = extractTag(block, "pubDate") || extractTag(block, "published") || extractTag(block, "updated");
+    var pubRaw = extractTag(block, "pubDate") || extractTag(block, "published") || extractTag(block, "updated");
     var desc = extractTag(block, "description") || extractTag(block, "summary") || extractTag(block, "content:encoded");
     var sourceTag = extractTag(block, "source");
 
     if (!link || link.indexOf("http") !== 0) continue;
     if (!title) title = link;
-
-    var sourceName = sourceTag || getDomainName(link, fallbackSource);
     if (!isAdpuRelated(title, desc, link)) continue;
 
-    var parsedDate = detectDateFromText(pubDateRaw) || detectDateFromText(desc);
+    var sourceName = sourceTag || getDomainName(link, fallbackSource);
+    var dt = parseDateInfo(pubRaw) || parseDateInfo(desc);
     var nowIso = new Date().toISOString();
 
     items.push({
@@ -220,8 +172,8 @@ function parseFeedItems(xmlText, fallbackSource) {
       title: title,
       snippet: desc || title,
       source: sourceName,
-      published_at: parsedDate ? parsedDate.iso : nowIso,
-      timestamp: parsedDate ? parsedDate.ts : Date.now(),
+      published_at: dt ? dt.iso : nowIso,
+      timestamp: dt ? dt.ts : Date.now(),
       engine: sourceName
     });
   }
@@ -236,22 +188,19 @@ function parseHtmlLinks(htmlText, sourceObj) {
 
   while ((match = anchorRegex.exec(htmlText)) !== null) {
     var href = match[1].trim();
-    var text = decodeXml(match[2]);
+    var text = cleanText(match[2]);
     if (!text || text.length < 18) continue;
 
     if (href.indexOf("/") === 0) {
       href = sourceObj.base + href;
     }
     if (href.indexOf("http") !== 0) continue;
-
     if (!sourceObj.allowExternal && href.indexOf(sourceObj.base) !== 0) continue;
     if (/\/(search|axtaris|tag|category|page|login|register)\b/i.test(href)) continue;
-
     if (!isAdpuRelated(text, "", href)) continue;
 
-    // Linkin ətrafındakı 250 simvoldan tarix axtar
-    var contextSlice = htmlText.slice(Math.max(0, match.index - 150), match.index + match[0].length + 200);
-    var parsedDate = detectDateFromText(decodeXml(contextSlice));
+    var around = cleanText(htmlText.slice(Math.max(0, match.index - 160), match.index + match[0].length + 220));
+    var dt = parseDateInfo(around);
     var nowIso = new Date().toISOString();
     var detectedSource = getDomainName(href, sourceObj.name);
 
@@ -260,8 +209,8 @@ function parseHtmlLinks(htmlText, sourceObj) {
       title: text,
       snippet: text,
       source: detectedSource,
-      published_at: parsedDate ? parsedDate.iso : nowIso,
-      timestamp: parsedDate ? parsedDate.ts : Date.now(),
+      published_at: dt ? dt.iso : nowIso,
+      timestamp: dt ? dt.ts : Date.now(),
       engine: detectedSource
     });
   }
@@ -269,7 +218,7 @@ function parseHtmlLinks(htmlText, sourceObj) {
   return items;
 }
 
-async function fetchSingleFeed(feed) {
+async function fetchFeed(feed) {
   try {
     var r = await fetch(feed.url, {
       headers: {
@@ -286,7 +235,7 @@ async function fetchSingleFeed(feed) {
   }
 }
 
-async function fetchHtmlSearch(src) {
+async function fetchHtml(src) {
   try {
     var r = await fetch(src.url, {
       headers: {
@@ -303,80 +252,23 @@ async function fetchHtmlSearch(src) {
   }
 }
 
-async function collectAdpuNews(keywords) {
+async function collectAllAdpuNews() {
   var tasks = [];
   for (var i = 0; i < RSS_SOURCES.length; i++) {
-    tasks.push(fetchSingleFeed(RSS_SOURCES[i]));
+    tasks.push(fetchFeed(RSS_SOURCES[i]));
   }
-  for (var j = 0; j < BASE_HTML_SOURCES.length; j++) {
-    tasks.push(fetchHtmlSearch(BASE_HTML_SOURCES[j]));
-  }
-
-  // Cümlə yox, ən güclü 2 TƏK açar sözlə bütün hədəf saytlarda canlı axtarış et
-  var topTwo = keywords.slice(0, 2);
-  for (var k = 0; k < topTwo.length; k++) {
-    var singleWord = encodeURIComponent(topTwo[k].stem);
-    var adpuPlusWord = encodeURIComponent("ADPU " + topTwo[k].stem);
-
-    tasks.push(
-      fetchHtmlSearch({
-        name: "Ain.az",
-        base: "https://ain.az",
-        url: "https://ain.az/az/search/?q=" + adpuPlusWord,
-        allowExternal: true
-      })
-    );
-    tasks.push(
-      fetchSingleFeed({
-        name: "Mektebgushesi.az",
-        url: "https://www.mektebgushesi.az/?s=" + singleWord + "&feed=rss2"
-      })
-    );
-    tasks.push(
-      fetchSingleFeed({
-        name: "Tehsil365.news",
-        url: "https://tehsil365.news/?s=" + singleWord + "&feed=rss2"
-      })
-    );
-    tasks.push(
-      fetchSingleFeed({
-        name: "Innews.az",
-        url: "https://innews.az/?s=" + singleWord + "&feed=rss2"
-      })
-    );
-    tasks.push(
-      fetchSingleFeed({
-        name: "Muallim.edu.az",
-        url: "https://muallim.edu.az/?s=" + singleWord + "&feed=rss2"
-      })
-    );
-    tasks.push(
-      fetchHtmlSearch({
-        name: "Azertag.az",
-        base: "https://azertag.az",
-        url: "https://azertag.az/axtaris?query=" + singleWord,
-        allowExternal: false
-      })
-    );
-    tasks.push(
-      fetchHtmlSearch({
-        name: "Xalqqazeti.az",
-        base: "https://xalqqazeti.az",
-        url: "https://xalqqazeti.az/az/search?q=" + singleWord,
-        allowExternal: false
-      })
-    );
+  for (var j = 0; j < HTML_SOURCES.length; j++) {
+    tasks.push(fetchHtml(HTML_SOURCES[j]));
   }
 
   var settled = await Promise.all(tasks);
-  var all = [];
-  for (var s = 0; s < settled.length; s++) {
-    var part = settled[s];
-    for (var m = 0; m < part.length; m++) {
-      all.push(part[m]);
+  var out = [];
+  for (var k = 0; k < settled.length; k++) {
+    for (var m = 0; m < settled[k].length; m++) {
+      out.push(settled[k][m]);
     }
   }
-  return all;
+  return out;
 }
 
 async function saveToDb(db, articles) {
@@ -394,28 +286,29 @@ async function saveToDb(db, articles) {
   }
 }
 
-async function queryDbArticles(db) {
+async function readArchiveFromDb(db) {
   if (!db) return [];
   try {
-    var allRes = await db
-      .prepare("SELECT id, url, title, snippet, source, published_at, created_at FROM articles ORDER BY id DESC LIMIT 500")
+    var res = await db
+      .prepare("SELECT id, url, title, snippet, source, published_at, created_at FROM articles ORDER BY id DESC LIMIT 1000")
       .all();
-    var rows = (allRes && allRes.results) || [];
-
+    var rows = (res && res.results) || [];
     var out = [];
+
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       if (!isAdpuRelated(r.title, r.snippet, r.url)) continue;
-      var parsed = detectDateFromText(r.published_at) || detectDateFromText(r.created_at);
-      var ts = parsed ? parsed.ts : Date.now() - i * 1000;
+      var dt = parseDateInfo(r.published_at) || parseDateInfo(r.created_at);
+      var ts = dt ? dt.ts : (Date.now() - i * 1000);
+
       out.push({
         url: r.url,
-        title: decodeXml(r.title),
-        snippet: decodeXml(r.snippet || r.title),
-        source: r.source || getDomainName(r.url, "ADPU Bazası"),
-        published_at: parsed ? parsed.iso : (r.published_at || r.created_at || ""),
+        title: cleanText(r.title),
+        snippet: cleanText(r.snippet || r.title),
+        source: r.source || getDomainName(r.url, "ADPU Arxivi"),
+        published_at: dt ? dt.iso : (r.published_at || r.created_at || ""),
         timestamp: ts,
-        engine: r.source || getDomainName(r.url, "ADPU Bazası")
+        engine: r.source || getDomainName(r.url, "ADPU Arxivi")
       });
     }
     return out;
@@ -424,35 +317,30 @@ async function queryDbArticles(db) {
   }
 }
 
-function evaluateMatch(keywords, title, snippet) {
-  if (!keywords.length) return { matched: 0, titleMatched: 0, score: 100 };
+function matchesQuery(q, title, snippet) {
+  var nq = norm(q);
+  if (!nq || nq === "adpu") return true;
 
-  var tNorm = norm(title);
-  var sNorm = norm(snippet);
-  var matched = 0;
-  var titleMatched = 0;
+  var haystack = norm(title + " " + snippet);
+  if (haystack.indexOf(nq) !== -1) return true;
 
-  for (var i = 0; i < keywords.length; i++) {
-    var stem = keywords[i].stem;
-    var inTitle = tNorm.indexOf(stem) !== -1;
-    var inSnippet = sNorm.indexOf(stem) !== -1;
-    if (inTitle) titleMatched++;
-    if (inTitle || inSnippet) matched++;
+  var words = nq.split(" ").filter(function (w) {
+    return w.length >= 3 && w !== "adpu";
+  });
+  if (!words.length) return true;
+
+  for (var i = 0; i < words.length; i++) {
+    var stem = words[i].length >= 6 ? words[i].slice(0, 5) : words[i];
+    if (haystack.indexOf(stem) !== -1) return true;
   }
-
-  var ratio = Math.round(((titleMatched * 0.65 + matched * 0.35) / keywords.length) * 100);
-  return {
-    matched: matched,
-    titleMatched: titleMatched,
-    score: matched > 0 ? Math.max(35, Math.min(99, ratio)) : 10
-  };
+  return false;
 }
 
 export async function onRequest(context) {
   try {
     var reqUrl = new URL(context.request.url);
     var q = (reqUrl.searchParams.get("q") || "").trim();
-    var limit = Number(reqUrl.searchParams.get("limit") || 100);
+    var limit = Number(reqUrl.searchParams.get("limit") || 150);
 
     if (context.request.method === "POST") {
       var body = await context.request.json().catch(function () {
@@ -463,65 +351,64 @@ export async function onRequest(context) {
     }
 
     if (!q) {
-      return json({ error: "Axtarış mətni və ya xəbər başlığı boşdur.", results: [] }, 400);
+      return json({ error: "Axtarış mətni boşdur.", results: [] }, 400);
     }
 
     var db = context.env && context.env.DB ? context.env.DB : null;
-    var keywords = extractSearchKeywords(q);
 
-    var liveArticles = await collectAdpuNews(keywords);
-    if (db && liveArticles.length > 0) {
-      await saveToDb(db, liveArticles);
+    var liveItems = await collectAllAdpuNews();
+    if (db && liveItems.length > 0) {
+      await saveToDb(db, liveItems);
     }
 
-    var dbArticles = await queryDbArticles(db);
-    var combinedRaw = liveArticles.concat(dbArticles);
+    var dbItems = await readArchiveFromDb(db);
+    var combined = liveItems.concat(dbItems);
 
     var seen = {};
-    var results = [];
+    var archive = [];
 
-    for (var i = 0; i < combinedRaw.length; i++) {
-      var item = combinedRaw[i];
+    for (var i = 0; i < combined.length; i++) {
+      var item = combined[i];
       if (!item.url || seen[item.url]) continue;
       if (!isAdpuRelated(item.title, item.snippet, item.url)) continue;
       seen[item.url] = 1;
 
-      var title = decodeXml(item.title || item.url);
-      var snippet = decodeXml(item.snippet || "");
-      var m = evaluateMatch(keywords, title, snippet);
+      var title = cleanText(item.title || item.url);
+      var snippet = cleanText(item.snippet || "");
 
-      results.push({
+      if (!matchesQuery(q, title, snippet)) continue;
+
+      archive.push({
         title: title,
         url: item.url,
         snippet: snippet,
         content: snippet,
         source: item.source,
         published_at: item.published_at || "",
-        engine: item.engine || item.source || "ADPU Bazası",
-        matchedKeywords: m.matched,
-        titleMatched: m.titleMatched,
         timestamp: item.timestamp || 0,
-        score: m.score
+        engine: item.engine || item.source || "ADPU Arxivi"
       });
     }
 
-    // 1) Açar sözə uyğun gələnlər (ən azı 1 uyğunluğu olanlar) önə çıxsın
-    // 2) Uyğunluq səviyyəsinə görə sıralansın
-    // 3) Və bütün nəticələr öz qrupunda dəqiq TARİX (ən yenidən köhnəyə) üzrə düzülsün
-    results.sort(function (a, b) {
-      var aRelevant = a.matchedKeywords > 0 ? 1 : 0;
-      var bRelevant = b.matchedKeywords > 0 ? 1 : 0;
-      if (bRelevant !== aRelevant) return bRelevant - aRelevant;
-      if (b.matchedKeywords !== a.matchedKeywords) return b.matchedKeywords - a.matchedKeywords;
+    // Tam ain.az kimi: yalnız tarix üzrə (ən yenidən köhnəyə)
+    archive.sort(function (a, b) {
       return (b.timestamp || 0) - (a.timestamp || 0);
     });
 
-    if (results.length > limit) {
-      results = results.slice(0, limit);
+    if (archive.length > limit) {
+      archive = archive.slice(0, limit);
     }
 
     return json({
       query: q,
-      searchedKeywords: keywords.slice(0, 3).map(function (k) {
-        return k.stem;
-      }),
+      dbConnected: Boolean(db),
+      total: archive.length,
+      results: archive
+    });
+  } catch (err) {
+    return json(
+      { error: (err && err.message) || "Xəta baş verdi.", results: [] },
+      500
+    );
+  }
+}
