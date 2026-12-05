@@ -1,100 +1,426 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="az">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ADPU Media Monitorinq</title>
-<style>
-:root{--navy:#172d4d;--navy2:#29496c;--cream:#f7f4ed;--paper:#fffefa;--ink:#263244;--muted:#718096;--line:#e5e1d8;--gold:#b38b4d;--green:#287a58;--red:#a84b43;--shadow:0 12px 35px #172d4d12}
-*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.5 Arial,sans-serif}
-header{background:linear-gradient(115deg,#142846,#29496c);color:white;padding:26px max(22px,calc((100% - 1180px)/2))}
-.brand{display:flex;align-items:center;gap:14px}.mark{width:46px;height:46px;border:1px solid #ffffff80;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#f3dfb7}
-h1{font-size:23px;margin:0}header p{margin:4px 0 0;color:#d5dfeb;font-size:13px}
-main{max-width:1180px;margin:28px auto;padding:0 20px 50px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
-.tab{border:1px solid var(--line);background:var(--paper);padding:10px 16px;border-radius:10px;color:var(--navy);font-weight:700;cursor:pointer}.tab.active{background:var(--navy);color:white}
-.panel{display:none}.panel.active{display:block}.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:var(--shadow);margin-bottom:18px}
-h2{font-size:19px;color:var(--navy);margin:0 0 6px}.sub{color:var(--muted);font-size:13px;margin:0 0 18px}
-label{display:block;font-weight:700;font-size:13px;color:#45536a;margin:12px 0 6px}
-input,textarea,select{width:100%;border:1px solid #d9dce2;border-radius:9px;padding:12px 13px;background:white;color:var(--ink);font:14px Arial}
-textarea{min-height:130px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
-button{border:0;border-radius:9px;padding:11px 15px;font-weight:700;cursor:pointer;background:var(--navy);color:white;font-size:13px}
-button.secondary{background:#e9edf2;color:var(--navy)}button.gold{background:var(--gold)}button.danger{background:#f5e9e7;color:var(--red)}
-.note{background:#f3f0e8;border-left:3px solid var(--gold);padding:12px 14px;border-radius:7px;color:#5d6470;font-size:13px;margin-top:14px}
-.result{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;background:white}
-.result-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.result strong{color:var(--navy)}.muted{color:var(--muted);font-size:12px}
-.pill{display:inline-block;border-radius:20px;padding:4px 9px;font-size:11px;font-weight:700;background:#edf1f5;color:var(--navy);white-space:nowrap}.pill.green{background:#e5f3eb;color:var(--green)}.pill.gold{background:#f5efdf;color:#8b682c}
-.empty{color:var(--muted);text-align:center;padding:25px 10px;border:1px dashed #d8d4cb;border-radius:10px}
-a{color:#315d8a;word-break:break-word}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
-.stat{background:white;border:1px solid var(--line);border-radius:12px;padding:15px}.stat b{display:block;font-size:24px;color:var(--navy)}.stat span{font-size:12px;color:var(--muted)}
-footer{max-width:1180px;margin:auto;padding:0 20px 30px;color:var(--muted);font-size:12px}
-@media(max-width:700px){.grid,.stats{grid-template-columns:1fr}header{padding:22px 18px}main{margin-top:18px;padding:0 13px 35px}.card{padding:17px}.result-top{display:block}}
-</style></head><body>
-<header><div class="brand"><div class="mark">ADPU</div><div><h1>ADPU Media Monitorinq</h1><p>Xəbərlərin yayımını və mətn oxşarlığını izləmək üçün onlayn platforma</p></div></div></header>
-<main>
-<div class="stats"><div class="stat"><b id="countNews">0</b><span>Arxivdəki ADPU xəbərləri</span></div><div class="stat"><b id="countFound">0</b><span>Qeydə alınmış media materialları</span></div><div class="stat"><b id="countSearch">Onlayn</b><span>Axtarış rejimi</span></div></div>
-<div class="tabs"><button class="tab active" data-tab="search">Media axtarışı</button><button class="tab" data-tab="archive">ADPU xəbər arxivi</button><button class="tab" data-tab="compare">Mətn müqayisəsi</button><button class="tab" data-tab="records">Tapıntılar</button></div>
-<section id="search" class="panel active"><div class="card">
-<h2>İnternetdə media axtarışı</h2><p class="sub">Xəbərin tam mətnini, başlığını və ya seçilmiş açar sözləri daxil et. Tapılmış səhifələr burada göstəriləcək.</p>
-<label for="query">Axtarış mətni</label><textarea id="query" placeholder="ADPU xəbərinin başlığını, tam mətnini və ya əsas hissəsini daxil et..."></textarea>
-<div class="grid"><div><label for="searchMode">Axtarış üsulu</label><select id="searchMode"><option value="exact">Dəqiq ifadə</option><option value="keywords">Açar sözlər</option><option value="mixed" selected>Qarışıq axtarış</option></select></div><div><label for="limit">Nəticə sayı</label><select id="limit"><option>10</option><option selected>20</option><option>30</option></select></div></div>
-<div class="actions"><button id="searchBtn">İnternetdə axtar</button><button class="secondary" id="clearQuery">Təmizlə</button></div>
-<div id="searchStatus" class="muted" style="margin-top:12px" aria-live="polite"></div><div id="searchResults"></div>
-<div class="note">Axtarış açıq SearXNG instansiyalarının əlçatanlığı və onların indekslərindən asılıdır. Bu, internetdəki bütün saytların tam siyahısı deyil. Tapılan nəticələrdəki uyğunluq faizi yalnız başlıq və axtarış fraqmenti əsasında təxmini hesablanır.</div>
-</div></section>
-<section id="archive" class="panel"><div class="card">
-<h2>ADPU xəbərini arxivə əlavə et</h2><p class="sub">Xəbərlər bu brauzerin yaddaşında saxlanılır. Vacibdir: vaxtaşırı JSON ehtiyat nüsxəsi çıxart.</p>
-<label for="newsTitle">Xəbərin başlığı</label><input id="newsTitle" placeholder="Xəbərin rəsmi başlığı">
-<label for="newsDate">Yayımlanma tarixi</label><input id="newsDate" type="date">
-<label for="newsUrl">ADPU saytındakı ilkin link (istəyə bağlı)</label><input id="newsUrl" type="url" placeholder="https://adpu.edu.az/...">
-<label for="newsText">Xəbərin tam mətni</label><textarea id="newsText" placeholder="Xəbərin mətnini buraya əlavə et..."></textarea>
-<div class="actions"><button id="saveNews">Arxivə əlavə et</button><button class="secondary" id="exportData">Arxivi JSON kimi ixrac et</button><button class="secondary" id="importBtn">JSON arxivini idxal et</button><input id="importFile" type="file" accept="application/json" hidden></div>
-</div><div id="archiveList"></div></section>
-<section id="compare" class="panel"><div class="card">
-<h2>Mətnlərin oxşarlığını yoxla</h2><p class="sub">ADPU xəbərini və tapılmış materialın tam mətnini müqayisə et.</p>
-<label for="baseSelect">Arxivdəki ADPU xəbəri</label><select id="baseSelect"></select>
-<label for="otherTitle">Digər saytdakı materialın başlığı</label><input id="otherTitle" placeholder="Portalda yayımlanan başlıq">
-<label for="otherUrl">Materialın linki</label><input id="otherUrl" type="url" placeholder="https://...">
-<label for="otherText">Digər saytdakı mətn</label><textarea id="otherText" placeholder="Tapılmış materialın mətnini buraya yapışdır..."></textarea>
-<div class="actions"><button id="compareBtn">Oxşarlığı hesabla</button><button class="gold" id="saveFinding">Tapıntılara əlavə et</button></div><div id="compareResult"></div>
-<div class="note">Oxşarlıq faizi ilkin leksik göstəricidir, plagiat barədə hüquqi və ya yekun qərar deyil. Semantik baxımdan dəyişdirilmiş mətnlər əlavə redaktəçi yoxlaması tələb edir.</div>
-</div></section>
-<section id="records" class="panel"><div class="card"><h2>Qeydə alınmış tapıntılar</h2><p class="sub">Müqayisə etdiyin media materialları.</p><div id="findingList"></div><div class="actions"><button class="secondary" id="exportFindings">Tapıntıları CSV kimi ixrac et</button></div></div></section>
-</main><footer>ADPU Media Monitorinq · Onlayn prototip · Arxiv məlumatları hazırda istifadə olunan brauzerdə saxlanılır; serverdə ortaq arxiv yaradılmır.</footer>
-<script>
-const $=id=>document.getElementById(id),load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
-let news=load('adpu_news',[]),findings=load('adpu_findings',[]),lastScore=null,lastSearch=[];
-const save=()=>{localStorage.setItem('adpu_news',JSON.stringify(news));localStorage.setItem('adpu_findings',JSON.stringify(findings));render()};
-function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function norm(s){return(s||'').toLocaleLowerCase('az').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim()}
-function tokens(s){return norm(s).split(' ').filter(x=>x.length>2)}
-function similarity(a,b){const A=tokens(a),B=tokens(b);if(!A.length||!B.length)return 0;const sa=new Set(A),sb=new Set(B);let inter=0;for(const x of sa)if(sb.has(x))inter++;const j=inter/(sa.size+sb.size-inter);let overlap=0;for(const x of A)if(sb.has(x))overlap++;return Math.round((j*.55+(overlap/Math.max(1,Math.min(A.length,B.length)))*.45)*100)}
-function render(){
- $('countNews').textContent=news.length;$('countFound').textContent=findings.length;
- $('archiveList').innerHTML=news.length?news.map(n=>`<div class="result"><div class="result-top"><strong>${esc(n.title)}</strong><span class="pill">${esc(n.date||'Tarix qeyd edilməyib')}</span></div><p class="muted">${esc(n.text.slice(0,220))}${n.text.length>220?'…':''}</p>${n.url?`<a href="${esc(n.url)}" target="_blank" rel="noopener">ADPU mənbəsini aç ↗</a>`:''}<div class="actions"><button class="danger" onclick="deleteNews('${n.id}')">Arxivdən sil</button></div></div>`).join(''):'<div class="empty">Arxivdə hələ xəbər yoxdur.</div>';
- $('baseSelect').innerHTML=news.map(n=>`<option value="${n.id}">${esc(n.title)}</option>`).join('')||'<option value="">Əvvəlcə xəbər əlavə et</option>';
- $('findingList').innerHTML=findings.length?findings.map(f=>`<div class="result"><div class="result-top"><strong>${esc(f.title||'Başlıqsız material')}</strong><span class="pill ${f.score>=70?'green':f.score>=40?'gold':''}">${f.score}% oxşarlıq</span></div><p class="muted">ADPU xəbəri: ${esc(f.baseTitle||'—')} · ${esc(f.date)}</p>${f.url?`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.url)} ↗</a>`:''}<div class="actions"><button class="danger" onclick="deleteFinding('${f.id}')">Sil</button></div></div>`).join(''):'<div class="empty">Hələ tapıntı qeydə alınmayıb.</div>';
-}
-window.deleteNews=id=>{news=news.filter(x=>x.id!==id);save()};window.deleteFinding=id=>{findings=findings.filter(x=>x.id!==id);save()};
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))});
-$('saveNews').onclick=()=>{const title=$('newsTitle').value.trim(),text=$('newsText').value.trim();if(!title||!text){alert('Başlıq və xəbər mətni mütləqdir.');return}news.unshift({id:crypto.randomUUID(),title,text,date:$('newsDate').value,url:$('newsUrl').value.trim()});save();$('newsTitle').value=$('newsText').value=$('newsUrl').value=$('newsDate').value='';alert('Xəbər arxivə əlavə edildi.')};
-$('searchBtn').onclick=async()=>{
- const q=$('query').value.trim();if(!q){alert('Axtarış mətni daxil et.');return}
- $('searchBtn').disabled=true;$('searchStatus').textContent='Axtarış aparılır...';$('searchResults').innerHTML='';
- try{
-  const res=await fetch('/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,mode:$('searchMode').value,limit:Number($('limit').value)})});
-  const data=await res.json();if(!res.ok)throw new Error(data.error||'Axtarış xidməti cavab vermədi.');
-  lastSearch=data.results||[];$('searchStatus').textContent=`${lastSearch.length} nəticə tapıldı · ${data.sourcesUsed||0} axtarış mənbəyi yoxlanıldı`;
-  $('searchResults').innerHTML=lastSearch.length?lastSearch.map((r,i)=>{const score=similarity(q,(r.title||'')+' '+(r.content||''));return `<div class="result"><div class="result-top"><strong>${esc(r.title||r.url)}</strong><span class="pill ${score>=70?'green':score>=40?'gold':''}">${score}% uyğunluq</span></div><p>${esc(r.content||'Axtarış fraqmenti mövcud deyil.')}</p><div class="muted">${esc(r.engine||'Axtarış mənbəyi')} · ${esc(r.publishedDate||'Tarix göstərilməyib')}</div><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Materialı aç ↗</a><div class="actions"><button class="secondary" onclick="useResult(${i})">Müqayisə üçün seç</button></div></div>`}).join(''):'<div class="empty">Bu sorğu üzrə nəticə əldə edilmədi. Başqa açar sözlərlə yenidən yoxla.</div>';
- }catch(e){$('searchStatus').textContent='Axtarış baş tutmadı.';$('searchResults').innerHTML=`<div class="note">${esc(e.message)} Bir qədər sonra yenidən cəhd et.</div>`}
- finally{$('searchBtn').disabled=false}
-};
-window.useResult=i=>{const r=lastSearch[i];$('otherTitle').value=r.title||'';$('otherUrl').value=r.url||'';$('otherText').value=r.content||'';document.querySelector('[data-tab="compare"]').click()};
-$('clearQuery').onclick=()=>$('query').value='';
-$('compareBtn').onclick=()=>{const n=news.find(x=>x.id===$('baseSelect').value),t=$('otherText').value.trim();if(!n||!t){alert('Arxivdən xəbər seç və müqayisə ediləcək mətni daxil et.');return}lastScore=similarity(n.title+' '+n.text,$('otherTitle').value+' '+t);$('compareResult').innerHTML=`<div class="result"><div class="result-top"><strong>Təxmini mətn oxşarlığı</strong><span class="pill ${lastScore>=70?'green':lastScore>=40?'gold':''}">${lastScore}%</span></div><p class="muted">Hesablama söz örtüşməsinə əsaslanır. Axtarış fraqmenti tam xəbər mətni olmaya bilər.</p></div>`};
-$('saveFinding').onclick=()=>{const n=news.find(x=>x.id===$('baseSelect').value),t=$('otherText').value.trim();if(!n||!t||lastScore===null){alert('Əvvəlcə xəbər seç, mətni daxil et və oxşarlığı hesabla.');return}findings.unshift({id:crypto.randomUUID(),title:$('otherTitle').value.trim(),url:$('otherUrl').value.trim(),score:lastScore,baseTitle:n.title,date:new Date().toLocaleDateString('az-AZ')});save();alert('Tapıntı qeydə alındı.')};
-function download(name,data,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
-$('exportData').onclick=()=>download('adpu-xeber-arxivi.json',JSON.stringify({news,findings},null,2),'application/json');
-$('importBtn').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());news=[...(d.news||[]),...news];findings=[...(d.findings||[]),...findings];save();alert('Arxiv idxal edildi.')}catch{alert('JSON faylı oxunmadı.')}};
-$('exportFindings').onclick=()=>{const rows=[['Başlıq','Link','Oxşarlıq','ADPU xəbəri','Tarix'],...findings.map(f=>[f.title,f.url,f.score+'%',f.baseTitle,f.date])];download('adpu-media-tapintilari.csv','\ufeff'+rows.map(r=>r.map(x=>'"'+String(x||'').replace(/"/g,'""')+'"').join(';')).join('\n'),'text/csv;charset=utf-8')};
-render();
-</script></body></html>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADPU Media Monitorinq və Xəbər Arxivi</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --navy: #0f2c59;
+      --navy-2: #1b437c;
+      --gold: #c59b27;
+      --text: #16202a;
+      --muted: #5c6b7a;
+      --border: #dde5ef;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+      color: #fff;
+      padding: 28px 20px 36px;
+      border-bottom: 4px solid var(--gold);
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .brand-badge {
+      background: var(--gold);
+      color: var(--navy);
+      font-weight: 800;
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .topbar h1 {
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .topbar p {
+      color: #dbe6f5;
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    .search-box-wrap {
+      margin-top: -22px;
+      padding: 0 20px;
+    }
+
+    .search-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(15, 44, 89, 0.08);
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-input {
+      flex: 1;
+      border: 1px solid #cbd6e2;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--navy-2);
+    }
+
+    .search-btn {
+      background: var(--navy);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 0 22px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    .search-btn:hover {
+      background: var(--navy-2);
+    }
+
+    .search-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .quick-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 0 4px;
+    }
+
+    .tag-btn {
+      background: #e9eff7;
+      color: var(--navy);
+      border: 1px solid #d0dceb;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tag-btn:hover {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+
+    .main-content {
+      padding: 22px 20px 48px;
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .status-count strong {
+      color: var(--navy);
+    }
+
+    .links-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .link-row {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--navy-2);
+      border-radius: 10px;
+      padding: 14px 16px;
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+
+    .link-row:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(15, 44, 89, 0.06);
+    }
+
+    .link-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .source-pill {
+      background: #eef3fa;
+      color: var(--navy);
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+
+    .link-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .link-title a {
+      color: var(--navy);
+      text-decoration: none;
+    }
+
+    .link-title a:hover {
+      text-decoration: underline;
+      color: var(--navy-2);
+    }
+
+    .link-url {
+      display: block;
+      font-size: 12.5px;
+      color: #2b6cb0;
+      word-break: break-all;
+      text-decoration: none;
+      margin-bottom: 6px;
+    }
+
+    .link-url:hover {
+      text-decoration: underline;
+    }
+
+    .link-snippet {
+      font-size: 13.5px;
+      color: #3a4754;
+    }
+
+    .empty-state, .error-state {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 28px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+
+    .error-state {
+      color: #9b1c1c;
+      border-color: #f8b4b4;
+      background: #fff5f5;
+    }
+
+    @media (max-width: 600px) {
+      .search-card {
+        flex-direction: column;
+      }
+      .search-btn {
+        padding: 12px;
+      }
+      .topbar h1 {
+        font-size: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container">
+      <div class="brand">
+        <span class="brand-badge">ADPU</span>
+        <h1>Media Monitorinq və Xəbər Arxivi</h1>
+      </div>
+      <p>Xəbər başlığını, mətnini və ya açar sözü daxil edin — uyğun gələn sayt linkləri tarix üzrə alt-alta sıralanacaq.</p>
+    </div>
+  </header>
+
+  <section class="search-box-wrap">
+    <div class="container">
+      <form id="searchForm" class="search-card">
+        <input
+          id="searchInput"
+          class="search-input"
+          type="text"
+          placeholder="Məsələn: ADPU, sammit, seminar, Quba, filologiya və ya xəbər başlığı..."
+          autocomplete="off"
+        />
+        <button id="searchBtn" class="search-btn" type="submit">Axtar</button>
+      </form>
+
+      <div class="quick-tags">
+        <button type="button" class="tag-btn" data-q="ADPU">Bütün ADPU arxivi</button>
+        <button type="button" class="tag-btn" data-q="sammit">sammit</button>
+        <button type="button" class="tag-btn" data-q="seminar">seminar</button>
+        <button type="button" class="tag-btn" data-q="Quba">Quba</button>
+        <button type="button" class="tag-btn" data-q="filologiya">filologiya</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="main-content">
+    <div class="container">
+      <div class="status-bar">
+        <div id="statusCount" class="status-count">Arxiv yüklənir...</div>
+        <div id="statusNote">Sıralama: Tarix üzrə (ən yeni → köhnə)</div>
+      </div>
+
+      <div id="resultsList" class="links-list"></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var form = document.getElementById("searchForm");
+      var input = document.getElementById("searchInput");
+      var btn = document.getElementById("searchBtn");
+      var listEl = document.getElementById("resultsList");
+      var countEl = document.getElementById("statusCount");
+      var tagBtns = document.querySelectorAll(".tag-btn");
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function formatDate(isoOrRaw) {
+        if (!isoOrRaw) return "";
+        var d = new Date(isoOrRaw);
+        if (isNaN(d.getTime())) return String(isoOrRaw);
+        return d.toLocaleString("az-AZ", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+      }
+
+      function renderLinks(items, queryText) {
+        if (!items || !items.length) {
+          countEl.innerHTML = '<strong>0</strong> uyğun link tapıldı';
+          listEl.innerHTML =
+            '<div class="empty-state">"' +
+            escapeHtml(queryText) +
+            '" sorğusuna uyğun xəbər linki tapılmadı. Başqa açar söz və ya "ADPU" yazaraq yoxlayın.</div>';
+          return;
+        }
+
+        countEl.innerHTML =
+          '<strong>' + items.length + '</strong> uyğun sayt linki tapıldı (<strong>' + escapeHtml(queryText) + '</strong>)';
+
+        var html = "";
+        for (var i = 0; i < items.length; i++) {
+          var item = items[i];
+          var safeUrl = escapeHtml(item.url || "#");
+          var safeTitle = escapeHtml(item.title || item.url || "Xəbər linki");
+          var safeSource = escapeHtml(item.source || item.engine || "Mənbə");
+          var safeDate = formatDate(item.published_at);
+          var safeSnippet = escapeHtml(item.snippet || "");
+
+          html +=
+            '<article class="link-row">' +
+              '<div class="link-meta">' +
+                '<span class="source-pill">' + (i + 1) + ". " + safeSource + "</span>" +
+                (safeDate ? "<span>" + escapeHtml(safeDate) + "</span>" : "") +
+              "</div>" +
+              '<h2 class="link-title"><a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer">' + safeTitle + "</a></h2>" +
+              '<a class="link-url" href="' + safeUrl + '" target="_blank" rel="noopener noreferrer">' + safeUrl + "</a>" +
+              (safeSnippet && safeSnippet !== safeTitle ? '<p class="link-snippet">' + safeSnippet + "</p>" : "") +
+            "</article>";
+        }
+
+        listEl.innerHTML = html;
+      }
+
+      async function runSearch(q) {
+        var query = String(q || "").trim() || "ADPU";
+        input.value = query;
+        btn.disabled = true;
+        btn.textContent = "Axtarılır...";
+        countEl.textContent = "Mənbələr və arxiv yoxlanılır...";
+        listEl.innerHTML = "";
+
+        try {
+          var resp = await fetch("/api/search?q=" + encodeURIComponent(query) + "&limit=200", {
+            cache: "no-store"
+          });
+          var data = await resp.json();
+          if (!resp.ok) {
+            throw new Error((data && data.error) || "Sorğu xətası");
+          }
+          renderLinks(data.results || [], query);
+        } catch (err) {
+          countEl.textContent = "Xəta baş verdi";
+          listEl.innerHTML =
+            '<div class="error-state">' + escapeHtml((err && err.message) || "Məlumat alınarkən xəta yarandı.") + "</div>";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Axtar";
+        }
+      }
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        runSearch(input.value);
+      });
+
+      for (var i = 0; i < tagBtns.length; i++) {
+        tagBtns[i].addEventListener("click", function () {
+          runSearch(this.getAttribute("data-q") || "ADPU");
+        });
+      }
+
+      // İlk açılışda bütün ADPU arxivini tarix üzrə göstər
+      runSearch("ADPU");
+    })();
+  </script>
+</body>
+</html>
