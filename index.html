@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ADPU Media Monitorinq və Xəbər Arxivi</title>
+  <title>ADPU Media Arxivi (2026)</title>
   <style>
     :root {
-      --bg: #f4f7fb;
+      --bg: #f3f6fa;
       --card: #ffffff;
-      --navy: #0f2c59;
-      --navy-2: #1b437c;
-      --gold: #c59b27;
-      --text: #16202a;
-      --muted: #5c6b7a;
-      --border: #dde5ef;
+      --navy: #0e2a55;
+      --navy-2: #19427d;
+      --gold: #c79a24;
+      --text: #15202b;
+      --muted: #5a6978;
+      --border: #dce4ee;
     }
 
     * {
@@ -27,73 +27,85 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      min-height: 100vh;
     }
 
-    .topbar {
+    .header {
       background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
       color: #fff;
-      padding: 28px 20px 36px;
+      padding: 26px 20px 34px;
       border-bottom: 4px solid var(--gold);
     }
 
-    .container {
-      max-width: 920px;
+    .wrap {
+      max-width: 960px;
       margin: 0 auto;
     }
 
-    .brand {
+    .header-top {
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 10px;
     }
 
-    .brand-badge {
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
       background: var(--gold);
       color: var(--navy);
       font-weight: 800;
-      font-size: 13px;
+      font-size: 12px;
       padding: 4px 10px;
       border-radius: 6px;
-      letter-spacing: 0.5px;
     }
 
-    .topbar h1 {
-      font-size: 24px;
+    .header h1 {
+      font-size: 22px;
       font-weight: 700;
     }
 
-    .topbar p {
-      color: #dbe6f5;
-      font-size: 14px;
-      margin-top: 4px;
+    .range-pill {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      color: #eef4fc;
     }
 
-    .search-box-wrap {
-      margin-top: -22px;
+    .header p {
+      margin-top: 6px;
+      color: #dce7f6;
+      font-size: 13.5px;
+    }
+
+    .search-section {
+      margin-top: -20px;
       padding: 0 20px;
     }
 
-    .search-card {
+    .search-box {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 14px;
-      box-shadow: 0 8px 24px rgba(15, 44, 89, 0.08);
+      padding: 12px;
+      box-shadow: 0 8px 22px rgba(14, 42, 85, 0.08);
       display: flex;
       gap: 10px;
     }
 
     .search-input {
       flex: 1;
-      border: 1px solid #cbd6e2;
+      border: 1px solid #c9d5e3;
       border-radius: 8px;
-      padding: 12px 14px;
+      padding: 11px 14px;
       font-size: 15px;
-      color: var(--text);
       outline: none;
-      transition: border-color 0.2s;
     }
 
     .search-input:focus {
@@ -105,211 +117,191 @@
       color: #fff;
       border: none;
       border-radius: 8px;
-      padding: 0 22px;
-      font-size: 15px;
+      padding: 0 20px;
+      font-size: 14.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.2s;
-      white-space: nowrap;
     }
 
     .search-btn:hover {
       background: var(--navy-2);
     }
 
-    .search-btn:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
-    }
-
-    .quick-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
-      padding: 0 4px;
-    }
-
-    .tag-btn {
-      background: #e9eff7;
+    .reset-btn {
+      background: #edf2f8;
       color: var(--navy);
-      border: 1px solid #d0dceb;
-      border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 12.5px;
+      border: 1px solid #cfdbe9;
+      border-radius: 8px;
+      padding: 0 14px;
+      font-size: 13.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s;
     }
 
-    .tag-btn:hover {
-      background: var(--navy);
-      color: #fff;
-      border-color: var(--navy);
+    .reset-btn:hover {
+      background: #e1e9f3;
     }
 
-    .main-content {
-      padding: 22px 20px 48px;
+    .main {
+      padding: 20px 20px 50px;
     }
 
-    .status-bar {
+    .summary-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
       font-size: 13.5px;
       color: var(--muted);
     }
 
-    .status-count strong {
+    .day-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .day-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 3px 12px rgba(14, 42, 85, 0.04);
+    }
+
+    .day-header {
+      background: #eef3fa;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .day-date {
+      font-size: 16px;
+      font-weight: 800;
       color: var(--navy);
     }
 
-    .links-list {
+    .day-badge {
+      background: var(--navy);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .day-links {
+      padding: 12px 16px;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
 
-    .link-row {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--navy-2);
-      border-radius: 10px;
-      padding: 14px 16px;
-      transition: transform 0.12s, box-shadow 0.12s;
+    .link-item {
+      padding: 10px 12px;
+      border: 1px solid #eaf0f6;
+      border-left: 3px solid var(--gold);
+      border-radius: 8px;
+      background: #fcfdff;
     }
 
-    .link-row:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 14px rgba(15, 44, 89, 0.06);
-    }
-
-    .link-meta {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+    .link-source {
       font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-
-    .source-pill {
-      background: #eef3fa;
-      color: var(--navy);
       font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 5px;
+      color: var(--navy-2);
+      margin-bottom: 3px;
     }
 
-    .link-title {
-      font-size: 16px;
+    .link-heading {
+      font-size: 14.5px;
       font-weight: 700;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
 
-    .link-title a {
-      color: var(--navy);
+    .link-heading a {
+      color: var(--text);
       text-decoration: none;
     }
 
-    .link-title a:hover {
-      text-decoration: underline;
+    .link-heading a:hover {
       color: var(--navy-2);
+      text-decoration: underline;
     }
 
-    .link-url {
+    .link-href {
       display: block;
-      font-size: 12.5px;
-      color: #2b6cb0;
+      font-size: 12px;
+      color: #2563eb;
       word-break: break-all;
       text-decoration: none;
-      margin-bottom: 6px;
     }
 
-    .link-url:hover {
+    .link-href:hover {
       text-decoration: underline;
     }
 
-    .link-snippet {
-      font-size: 13.5px;
-      color: #3a4754;
-    }
-
-    .empty-state, .error-state {
+    .empty-box {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 28px 20px;
+      border-radius: 12px;
+      padding: 28px;
       text-align: center;
       color: var(--muted);
-      font-size: 14.5px;
     }
 
-    .error-state {
-      color: #9b1c1c;
-      border-color: #f8b4b4;
-      background: #fff5f5;
-    }
-
-    @media (max-width: 600px) {
-      .search-card {
+    @media (max-width: 640px) {
+      .search-box {
         flex-direction: column;
       }
-      .search-btn {
-        padding: 12px;
-      }
-      .topbar h1 {
-        font-size: 20px;
+      .search-btn, .reset-btn {
+        padding: 11px;
       }
     }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="container">
-      <div class="brand">
-        <span class="brand-badge">ADPU</span>
-        <h1>Media Monitorinq və Xəbər Arxivi</h1>
+  <header class="header">
+    <div class="wrap">
+      <div class="header-top">
+        <div class="title-group">
+          <span class="badge">ADPU</span>
+          <h1>2026 Xəbər Arxivi və Axtarış</h1>
+        </div>
+        <span class="range-pill">5 dekabr 2026 → 1 yanvar 2026</span>
       </div>
-      <p>Xəbər başlığını, mətnini və ya açar sözü daxil edin — uyğun gələn sayt linkləri tarix üzrə alt-alta sıralanacaq.</p>
+      <p>Hər gün üzrə ADPU adı keçən yerli və xarici saytların linkləri bir xanada toplanır. Axtarış xanası ayrıca işləyir.</p>
     </div>
   </header>
 
-  <section class="search-box-wrap">
-    <div class="container">
-      <form id="searchForm" class="search-card">
+  <section class="search-section">
+    <div class="wrap">
+      <form id="searchForm" class="search-box">
         <input
           id="searchInput"
           class="search-input"
           type="text"
-          placeholder="Məsələn: ADPU, sammit, seminar, Quba, filologiya və ya xəbər başlığı..."
+          placeholder="Axtarış (ayrıca): açar söz, başlıq və ya mətn yazın (boş buraxsanız bütün 2026 arxivi çıxar)..."
           autocomplete="off"
         />
         <button id="searchBtn" class="search-btn" type="submit">Axtar</button>
+        <button id="resetBtn" class="reset-btn" type="button">Bütün 2026</button>
       </form>
-
-      <div class="quick-tags">
-        <button type="button" class="tag-btn" data-q="ADPU">Bütün ADPU arxivi</button>
-        <button type="button" class="tag-btn" data-q="sammit">sammit</button>
-        <button type="button" class="tag-btn" data-q="seminar">seminar</button>
-        <button type="button" class="tag-btn" data-q="Quba">Quba</button>
-        <button type="button" class="tag-btn" data-q="filologiya">filologiya</button>
-      </div>
     </div>
   </section>
 
-  <main class="main-content">
-    <div class="container">
-      <div class="status-bar">
-        <div id="statusCount" class="status-count">Arxiv yüklənir...</div>
-        <div id="statusNote">Sıralama: Tarix üzrə (ən yeni → köhnə)</div>
+  <main class="main">
+    <div class="wrap">
+      <div class="summary-row">
+        <div id="summaryText">2026 arxivi yüklənir...</div>
+        <div>Sıralama: ən yeni gündən 2026 yanvara doğru</div>
       </div>
 
-      <div id="resultsList" class="links-list"></div>
+      <div id="dayGroups" class="day-groups"></div>
     </div>
   </main>
 
@@ -317,110 +309,91 @@
     (function () {
       var form = document.getElementById("searchForm");
       var input = document.getElementById("searchInput");
-      var btn = document.getElementById("searchBtn");
-      var listEl = document.getElementById("resultsList");
-      var countEl = document.getElementById("statusCount");
-      var tagBtns = document.querySelectorAll(".tag-btn");
+      var searchBtn = document.getElementById("searchBtn");
+      var resetBtn = document.getElementById("resetBtn");
+      var groupsEl = document.getElementById("dayGroups");
+      var summaryEl = document.getElementById("summaryText");
 
-      function escapeHtml(str) {
-        return String(str || "")
+      var MONTHS_AZ = [
+        "yanvar", "fevral", "mart", "aprel", "may", "iyun",
+        "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"
+      ];
+
+      function esc(s) {
+        return String(s || "")
           .replace(/&/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;");
       }
 
-      function formatDate(isoOrRaw) {
-        if (!isoOrRaw) return "";
-        var d = new Date(isoOrRaw);
-        if (isNaN(d.getTime())) return String(isoOrRaw);
-        return d.toLocaleString("az-AZ", {
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit"
+      function formatAzDateLabel(dayKey) {
+        var parts = String(dayKey || "").split("-");
+        if (parts.length !== 3) return dayKey || "Tarix";
+        var y = parts[0];
+        var mIdx = Number(parts[1]) - 1;
+        var d = Number(parts[2]);
+        var mName = MONTHS_AZ[mIdx] || parts[1];
+        return d + " " + mName + " " + y;
+      }
+
+      function groupByDay(items) {
+        var map = {};
+        var order = [];
+
+        for (var i = 0; i < items.length; i++) {
+          var item = items[i];
+          var dk = item.day_key || "2026-12-05";
+          if (!map[dk]) {
+            map[dk] = [];
+            order.push(dk);
+          }
+          map[dk].push(item);
+        }
+
+        order.sort(function (a, b) {
+          return b.localeCompare(a);
+        });
+
+        return order.map(function (dk) {
+          return { dayKey: dk, label: formatAzDateLabel(dk), items: map[dk] };
         });
       }
 
-      function renderLinks(items, queryText) {
+      function renderGrouped(items, queryText) {
         if (!items || !items.length) {
-          countEl.innerHTML = '<strong>0</strong> uyğun link tapıldı';
-          listEl.innerHTML =
-            '<div class="empty-state">"' +
-            escapeHtml(queryText) +
-            '" sorğusuna uyğun xəbər linki tapılmadı. Başqa açar söz və ya "ADPU" yazaraq yoxlayın.</div>';
+          summaryEl.textContent = "0 link tapıldı";
+          groupsEl.innerHTML =
+            '<div class="empty-box">"' +
+            esc(queryText) +
+            '" üzrə 2026-cı il aralığında uyğun link tapılmadı. "Bütün 2026" düyməsinə basaraq bütün arxivi görə bilərsiniz.</div>';
           return;
         }
 
-        countEl.innerHTML =
-          '<strong>' + items.length + '</strong> uyğun sayt linki tapıldı (<strong>' + escapeHtml(queryText) + '</strong>)';
+        var groups = groupByDay(items);
+        var modeLabel = queryText && queryText.toUpperCase() !== "ADPU"
+          ? 'Axtarış: "' + esc(queryText) + '"'
+          : "Bütün ADPU xəbərləri (2026)";
+
+        summaryEl.innerHTML =
+          "<strong>" + modeLabel + "</strong> — cəmi <strong>" + items.length + "</strong> link, <strong>" + groups.length + "</strong> tarix xanası";
 
         var html = "";
-        for (var i = 0; i < items.length; i++) {
-          var item = items[i];
-          var safeUrl = escapeHtml(item.url || "#");
-          var safeTitle = escapeHtml(item.title || item.url || "Xəbər linki");
-          var safeSource = escapeHtml(item.source || item.engine || "Mənbə");
-          var safeDate = formatDate(item.published_at);
-          var safeSnippet = escapeHtml(item.snippet || "");
-
+        for (var g = 0; g < groups.length; g++) {
+          var grp = groups[g];
           html +=
-            '<article class="link-row">' +
-              '<div class="link-meta">' +
-                '<span class="source-pill">' + (i + 1) + ". " + safeSource + "</span>" +
-                (safeDate ? "<span>" + escapeHtml(safeDate) + "</span>" : "") +
+            '<section class="day-box">' +
+              '<div class="day-header">' +
+                '<span class="day-date">' + esc(grp.label) + "</span>" +
+                '<span class="day-badge">' + grp.items.length + " link</span>" +
               "</div>" +
-              '<h2 class="link-title"><a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer">' + safeTitle + "</a></h2>" +
-              '<a class="link-url" href="' + safeUrl + '" target="_blank" rel="noopener noreferrer">' + safeUrl + "</a>" +
-              (safeSnippet && safeSnippet !== safeTitle ? '<p class="link-snippet">' + safeSnippet + "</p>" : "") +
-            "</article>";
-        }
+              '<div class="day-links">';
 
-        listEl.innerHTML = html;
-      }
+          for (var k = 0; k < grp.items.length; k++) {
+            var it = grp.items[k];
+            var u = esc(it.url || "#");
+            var t = esc(it.title || it.url);
+            var src = esc(it.source || it.engine || "Sayt");
 
-      async function runSearch(q) {
-        var query = String(q || "").trim() || "ADPU";
-        input.value = query;
-        btn.disabled = true;
-        btn.textContent = "Axtarılır...";
-        countEl.textContent = "Mənbələr və arxiv yoxlanılır...";
-        listEl.innerHTML = "";
-
-        try {
-          var resp = await fetch("/api/search?q=" + encodeURIComponent(query) + "&limit=200", {
-            cache: "no-store"
-          });
-          var data = await resp.json();
-          if (!resp.ok) {
-            throw new Error((data && data.error) || "Sorğu xətası");
-          }
-          renderLinks(data.results || [], query);
-        } catch (err) {
-          countEl.textContent = "Xəta baş verdi";
-          listEl.innerHTML =
-            '<div class="error-state">' + escapeHtml((err && err.message) || "Məlumat alınarkən xəta yarandı.") + "</div>";
-        } finally {
-          btn.disabled = false;
-          btn.textContent = "Axtar";
-        }
-      }
-
-      form.addEventListener("submit", function (e) {
-        e.preventDefault();
-        runSearch(input.value);
-      });
-
-      for (var i = 0; i < tagBtns.length; i++) {
-        tagBtns[i].addEventListener("click", function () {
-          runSearch(this.getAttribute("data-q") || "ADPU");
-        });
-      }
-
-      // İlk açılışda bütün ADPU arxivini tarix üzrə göstər
-      runSearch("ADPU");
-    })();
-  </script>
-</body>
-</html>
+            html +=
+              '<div class
