@@ -42,13 +42,11 @@ var STOP_WORDS = {
   "az": 1, "her": 1, "hər": 1, "onu": 1, "onun": 1, "onlar": 1, "bunu": 1, "bunun": 1
 };
 
-// Bütün ADPU xəbərlərində təkrarlanan ümumi sözlər (konkret xəbəri ayırd etmək üçün nəzərə alınmır)
 var GENERIC_NEWS_WORDS = {
   "adpu": 1, "adpunun": 1, "adpuda": 1, "adpuya": 1, "adpudan": 1,
   "azerbaycan": 1, "dovlet": 1, "pedaqoji": 1, "universiteti": 1, "universitetinin": 1,
   "universitetinde": 1, "universitetine": 1, "kecirilib": 1, "teskil": 1, "olunub": 1,
-  "movzusunda": 1, "uzre": 1, "baki": 1, "barede": 1, "bildirilib": 1, "xeber": 1,
-  "tedbir": 1, "tedbirde": 1, "istirak": 1, "edibler": 1, "edib": 1
+  "movzusunda": 1, "uzre": 1, "baki": 1, "barede": 1, "bildirilib": 1
 };
 
 function json(data, status) {
@@ -105,14 +103,14 @@ function getSpecificTokens(text) {
     var tok = all[i];
     if (GENERIC_NEWS_WORDS[tok] || seen[tok]) continue;
     seen[tok] = 1;
-    specific.push(tok);
+    // Azərbaycan dilində şəkilçilərə görə ilk 5 hərf kökünü də saxlayaq
+    specific.push(tok.length >= 6 ? tok.slice(0, 5) : tok);
   }
   return specific;
 }
 
 function isGeneralAdpuQuery(q) {
-  var spec = getSpecificTokens(q);
-  return spec.length === 0;
+  return getSpecificTokens(q).length === 0;
 }
 
 function isAdpuRelated(title, snippet, url) {
@@ -239,7 +237,6 @@ async function collectAdpuNews(q) {
     tasks.push(fetchHtmlSearch(HTML_SEARCH_SOURCES[j]));
   }
 
-  // Konkret xəbər axtarılırsa, onun əsas 3 spesifik sözü ilə də canlı axtarış et
   var spec = getSpecificTokens(q);
   if (spec.length > 0) {
     var kwQuery = encodeURIComponent("ADPU " + spec.slice(0, 3).join(" "));
@@ -294,25 +291,10 @@ async function saveToDb(db, articles) {
 async function queryDbArticles(db, q) {
   if (!db) return [];
   try {
-    var spec = getSpecificTokens(q);
-    var rows = [];
-
-    if (spec.length > 0) {
-      var like1 = "%" + spec[0] + "%";
-      var like2 = spec.length > 1 ? "%" + spec[1] + "%" : like1;
-      var res = await db
-        .prepare(
-          "SELECT url, title, snippet, source, published_at FROM articles WHERE title LIKE ?1 OR snippet LIKE ?1 OR title LIKE ?2 OR snippet LIKE ?2 ORDER BY id DESC LIMIT 150"
-        )
-        .bind(like1, like2)
-        .all();
-      rows = (res && res.results) || [];
-    } else {
-      var allRes = await db
-        .prepare("SELECT url, title, snippet, source, published_at FROM articles ORDER BY id DESC LIMIT 100")
-        .all();
-      rows = (allRes && allRes.results) || [];
-    }
+    var allRes = await db
+      .prepare("SELECT url, title, snippet, source, published_at FROM articles ORDER BY id DESC LIMIT 250")
+      .all();
+    var rows = (allRes && allRes.results) || [];
 
     var out = [];
     for (var i = 0; i < rows.length; i++) {
@@ -354,90 +336,10 @@ function scoreSpecificMatch(query, title, snippet) {
     if (inTitle || inSnippet) anyHits++;
   }
 
+  if (anyHits === 0) return 0;
+
   var titleRatio = titleHits / specTokens.length;
   var anyRatio = anyHits / specTokens.length;
-  var rawScore = (titleRatio * 0.65 + anyRatio * 0.35) * 100;
+  var rawScore = (titleRatio * 0.6 + anyRatio * 0.4) * 100;
 
-  if (titleRatio >= 0.6) rawScore += 10;
-  return Math.max(0, Math.min(99, Math.round(rawScore)));
-}
-
-export async function onRequest(context) {
-  try {
-    var reqUrl = new URL(context.request.url);
-    var q = (reqUrl.searchParams.get("q") || "").trim();
-    var limit = Number(reqUrl.searchParams.get("limit") || 50);
-
-    if (context.request.method === "POST") {
-      var body = await context.request.json().catch(function () {
-        return {};
-      });
-      q = String(body.q || body.query || q).trim();
-      limit = Number(body.limit || limit);
-    }
-
-    if (!q) {
-      return json({ error: "Axtarış mətni və ya xəbər başlığı boşdur.", results: [] }, 400);
-    }
-
-    var db = context.env && context.env.DB ? context.env.DB : null;
-    var generalMode = isGeneralAdpuQuery(q);
-
-    var liveArticles = await collectAdpuNews(q);
-    if (db && liveArticles.length > 0) {
-      await saveToDb(db, liveArticles);
-    }
-
-    var dbArticles = await queryDbArticles(db, q);
-    var combinedRaw = liveArticles.concat(dbArticles);
-
-    var seen = {};
-    var results = [];
-    // Konkret xəbər axtarılırsa minimum 45% spesifik uyğunluq tələb et
-    var minScore = generalMode ? 1 : 45;
-
-    for (var i = 0; i < combinedRaw.length; i++) {
-      var item = combinedRaw[i];
-      if (!item.url || seen[item.url]) continue;
-      if (!isAdpuRelated(item.title, item.snippet, item.url)) continue;
-      seen[item.url] = 1;
-
-      var title = decodeXml(item.title || item.url);
-      var snippet = decodeXml(item.snippet || "");
-      var score = scoreSpecificMatch(q, title, snippet);
-
-      if (score < minScore) continue;
-
-      results.push({
-        title: title,
-        url: item.url,
-        snippet: snippet,
-        content: snippet,
-        source: item.source,
-        published_at: item.published_at || "",
-        engine: item.engine || item.source || "ADPU Bazası",
-        score: score
-      });
-    }
-
-    results.sort(function (a, b) {
-      return b.score - a.score;
-    });
-
-    if (results.length > limit) {
-      results = results.slice(0, limit);
-    }
-
-    return json({
-      query: q,
-      mode: generalMode ? "all_adpu_news" : "specific_article_match",
-      dbConnected: Boolean(db),
-      results: results
-    });
-  } catch (err) {
-    return json(
-      { error: (err && err.message) || "Axtarış zamanı xəta baş verdi.", results: [] },
-      500
-    );
-  }
-}
+  if (anyHits >= 2)
